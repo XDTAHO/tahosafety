@@ -13,6 +13,7 @@
 | `functions/api/submit.js` | 檢查回覆（廠區、機器人驗證、題目、選項、長度），通過後寫入 Firestore |
 | `functions/api/qr.js` | 產生各廠表單連結的 QR code：`/api/qr?site=XD` |
 | `lib/qrcode.js` | QR code 編碼，[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4（MIT 授權） |
+| `templates/` | 各廠海報（`poster.pptx`）和使用說明（`site-guide.docx`）的範本，由試算表程式讀取並填入 `{{廠名}}` 等內容 |
 | `GAS/` | 主試算表的 Apps Script 程式，說明見 [GAS/README.md](GAS/README.md) |
 
 資料流向：
@@ -45,5 +46,9 @@ rm in.css
 ## 部署
 
 `main` 更新後 Cloudflare Pages 會自動部署網站；`GAS/` 的修改要另外在主試算表選單「⚙️ 系統管理 → 檢查並更新程式」套用。
+
+## 修改海報
+
+用 PowerPoint 或 python-pptx 修改 `templates/poster.pptx`：保留 `{{廠名}}`、`{{英文廠名}}`、`{{表單連結}}`、`{{語言}}` 四個文字框；廠名和英文廠名的字級要維持 44.01、18.01（程式靠這兩個值自動縮放）；QR code 必須是 `ppt/media/image1.png`。改完把 `GAS/DOCS.gs` 的 `POSTER_VERSION` 換一個值，各廠海報會在下次發佈時重做。
 
 這個 repo 是公開的，請勿放入任何金鑰、密碼或回覆資料。
