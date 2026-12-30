@@ -10,7 +10,7 @@ function onOpen() {
     .addItem('3. 🔽 立即匯入回覆', 'menuSyncFromFirebase')
     .addSeparator()
     .addItem('📊 系統狀態', 'menuSystemStatus')
-    .addItem('🏭 建立各廠資料夾與 QR code', 'menuSiteFolders')
+    .addItem('🏭 建立各廠資料夾、海報與說明', 'menuSiteFolders')
     .addItem('🚦 開放／關閉表單', 'menuToggleForm')
     .addSeparator()
     .addSubMenu(ui.createMenu('⚙️ 系統管理')
@@ -74,11 +74,11 @@ function menuPublishToFirebase() {
     let logResult = `完整內容已存到「${PUBLISH_LOG_SHEET}」工作表。`;
     try { logPublish(version, payload); } catch (error) { logResult = `⚠️ 「${PUBLISH_LOG_SHEET}」沒有寫入：${error.message}`; }
     writeSiteLinks_();
-    let siteResult = `各廠的表單連結和 QR code 在「${SHEET_NAMES.SITES}」，QR code 圖片檔在各廠資料夾。`;
+    let siteResult = `各廠的表單連結和 QR code 在「${SHEET_NAMES.SITES}」；海報、QR code 圖片檔和使用說明在各廠資料夾。`;
     try {
-      if (withLock_(() => prepareSites_(true)) > 0) siteResult += '\n⚠️ 廠數較多，還沒全部做完，請執行「建立各廠資料夾與 QR code」。';
+      if (withLock_(() => prepareSites_(true)) > 0) siteResult += '\n⚠️ 廠數較多，還沒全部做完，請執行「建立各廠資料夾、海報與說明」。';
     } catch (error) {
-      siteResult = `⚠️ QR code 沒有產生完成：${error.message}\n稍後可以執行「建立各廠資料夾與 QR code」。`;
+      siteResult = `⚠️ 各廠的 QR code、海報或說明沒有全部完成：${error.message}\n稍後可以執行「建立各廠資料夾、海報與說明」。`;
     }
     ui.alert('發佈成功', `線上表單已更新為版本 ${version}，最慢約 1 分鐘後所有訪客都會看到新內容。\n\n${siteResult}\n${logResult}`, ui.ButtonSet.OK);
   } catch (error) {
@@ -275,7 +275,7 @@ function menuSetup() {
   }
 }
 
-/** 建立各廠的資料夾和 QR code，不用等第一筆回覆就可以設定分享對象 */
+/** 建立各廠的資料夾、QR code、海報和使用說明，不用等第一筆回覆就可以設定分享對象 */
 function menuSiteFolders() {
   const ui = SpreadsheetApp.getUi();
   try {
@@ -290,7 +290,7 @@ function menuSiteFolders() {
       ui.alert('還沒全部做完', `還有 ${left} 廠，請再執行一次。`, ui.ButtonSet.OK);
       return;
     }
-    ui.alert('資料夾與 QR code 已準備好', `共 ${sites.length} 廠，連結和 QR code 在「${SHEET_NAMES.SITES}」，圖片檔在各廠資料夾。\n\n• 各廠資料夾：分享給該廠看紀錄的人，權限選「檢視者」。\n• 上一層「${REPLY_FOLDER_NAME}」：分享給總處，可以看全部廠。`, ui.ButtonSet.OK);
+    ui.alert('各廠資料夾已準備好', `共 ${sites.length} 廠，連結和 QR code 在「${SHEET_NAMES.SITES}」；A4 海報（PDF）、QR code 圖片檔和使用說明在各廠資料夾。\n\n• 各廠資料夾：分享給該廠看紀錄的人，權限選「檢視者」。\n• 上一層「${REPLY_FOLDER_NAME}」：分享給總處，可以看全部廠。`, ui.ButtonSet.OK);
   } catch (error) {
     ui.alert('沒有建立完成', error.message, ui.ButtonSet.OK);
   }

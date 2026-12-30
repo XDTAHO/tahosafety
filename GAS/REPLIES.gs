@@ -13,7 +13,7 @@
 const REPLY_FOLDER_NAME = '危害告知回復資料';
 const DRIVE_FILES_URL = 'https://www.googleapis.com/drive/v3/files';
 const DRIVE_UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files';
-const MIME = { FOLDER: 'application/vnd.google-apps.folder', SHEET: 'application/vnd.google-apps.spreadsheet' };
+const MIME = { FOLDER: 'application/vnd.google-apps.folder', SHEET: 'application/vnd.google-apps.spreadsheet', DOC: 'application/vnd.google-apps.document', SLIDES: 'application/vnd.google-apps.presentation' };
 const TIME_TITLE = '系統時間 (Timestamp)';
 const ID_TITLE = '紀錄編號';
 const DISTRIBUTE_BATCH = 500;
@@ -214,27 +214,38 @@ function driveMark_(mark) {
 }
 
 function driveFind_(mark) {
+  return driveList_(mark)[0] || null;
+}
+
+/** 符合註記的檔案，先建立的在前面；不含垃圾桶 */
+function driveList_(mark) {
   const all = driveMark_(mark);
   const query = Object.keys(all).map(key => `appProperties has { key='${key}' and value='${all[key]}' }`).concat('trashed = false').join(' and ');
-  const found = driveApi_('get', `?q=${encodeURIComponent(query)}&orderBy=createdTime&fields=${encodeURIComponent('files(id,name)')}`).files || [];
-  return found[0] || null;
+  return driveApi_('get', `?q=${encodeURIComponent(query)}&orderBy=createdTime&pageSize=1000&fields=${encodeURIComponent('files(id,name,appProperties)')}`).files || [];
 }
 
 function driveCreate_(file, mark) {
   return driveApi_('post', '?fields=id,name', Object.assign({ appProperties: driveMark_(mark) }, file));
 }
 
-/** 上傳一個檔案（內容和名稱、註記一次送出，不會留下空白檔案） */
-function driveUpload_(file, mark, blob) {
+/** 上傳一個檔案（內容和名稱、註記一次送出，不會留下空白檔案）；有 id 時更新原本的檔案，連結不變 */
+function driveUpload_(file, mark, blob, id) {
   const boundary = 'tahosafety-upload';
   const info = JSON.stringify(Object.assign({ appProperties: driveMark_(mark) }, file));
   const bytes = text => Utilities.newBlob(text).getBytes();
   const payload = bytes(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${info}\r\n--${boundary}\r\nContent-Type: ${blob.getContentType()}\r\n\r\n`)
     .concat(blob.getBytes(), bytes(`\r\n--${boundary}--`));
-  return driveRead_(UrlFetchApp.fetch(`${DRIVE_UPLOAD_URL}?uploadType=multipart&fields=id,name`, {
-    method: 'post', muteHttpExceptions: true, contentType: `multipart/related; boundary=${boundary}`, payload: payload,
+  return driveRead_(UrlFetchApp.fetch(`${DRIVE_UPLOAD_URL}${id ? `/${id}` : ''}?uploadType=multipart&fields=id,name`, {
+    method: id ? 'patch' : 'post', muteHttpExceptions: true, contentType: `multipart/related; boundary=${boundary}`, payload: payload,
     headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` }
   }));
+}
+
+/** 把 Google 文件或簡報匯出成其他格式 */
+function driveExport_(id, type) {
+  const response = UrlFetchApp.fetch(`${DRIVE_FILES_URL}/${id}/export?mimeType=${encodeURIComponent(type)}`, { muteHttpExceptions: true, headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` } });
+  if (response.getResponseCode() !== 200) driveRead_(response); // 說明原因並停止
+  return response.getBlob().setContentType(type);
 }
 
 /** 檔案的註記與是否在垃圾桶；找不到時回傳 null */
@@ -253,7 +264,7 @@ function driveApi_(method, path, body) {
 /** 讀取雲端硬碟的回應，錯誤時說明怎麼處理 */
 function driveRead_(response) {
   const code = response.getResponseCode();
-  if (code >= 200 && code < 300) return JSON.parse(response.getContentText());
+  if (code >= 200 && code < 300) return JSON.parse(response.getContentText() || '{}');
   let message = response.getContentText();
   try { message = JSON.parse(message).error.message; } catch (error) { /* 用原文 */ }
   if (/has not been used in project|is disabled/i.test(message)) throw new Error('Google Cloud 專案還沒有啟用 Google Drive API，請看 GAS/README.md「第一次設定」。');

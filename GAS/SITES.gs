@@ -78,26 +78,49 @@ function qrColumn_(sheet) {
 }
 
 /**
- * 準備各廠的資料夾和 QR code：圖片檔存進該廠資料夾，並顯示在「廠區設定」。
- * 已經有的不會重做；onlyMissing＝只處理表格裡還缺少的廠（發佈後使用）。回傳還沒處理完的廠數
+ * 準備各廠的資料夾、QR code、海報和使用說明，圖片同時顯示在「廠區設定」。
+ * 已經有的不會重做，只有海報會在廠名改了之後更新；onlyMissing＝都齊全的廠直接略過（發佈後使用）。
+ * 時間不夠時停下來，回傳還沒處理完的廠數
  */
 function prepareSites_(onlyMissing) {
   const deadline = Date.now() + 3.5 * 60 * 1000;
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.SITES);
   const column = qrColumn_(sheet);
+  const bySite = kind => new Map(driveList_({ kind: kind }).reverse().map(file => [file.appProperties.site, file]));
+  const saved = { qr: bySite('qr'), poster: bySite('poster'), guide: bySite('guide') };
+  const english = new Map(buildFormContent().payload.sites.map(site => [site.code, site.names.en || '']));
+  let posterTemplate = null;
+  let guideTemplate = null;
   let left = 0;
+
   readSites().forEach(site => {
     const cell = sheet.getRange(site.row, column);
-    if (onlyMissing && cell.getValue() !== '' && sheet.getRange(site.row, 5).getValue() !== '') return;
+    const name = english.get(site.code) || '';
+    const poster = saved.poster.get(site.code);
+    const needs = {
+      cell: cell.getValue() === '',
+      qr: !saved.qr.has(site.code),
+      poster: !poster || poster.appProperties.stamp !== posterStamp_(site, name),
+      guide: !saved.guide.has(site.code)
+    };
+    if (onlyMissing && !Object.values(needs).includes(true) && sheet.getRange(site.row, 5).getValue() !== '') return;
     if (Date.now() > deadline) { left++; return; }
 
     const folder = getSiteFolder_(site);
-    const mark = { kind: 'qr', site: site.code };
-    if (!driveFind_(mark)) driveUpload_({ name: `${site.name}${site.code}_QRcode.png`, parents: [folder.id] }, mark, fetchQr_(site.code));
-    if (cell.getValue() === '') {
+    if (needs.cell) {
       cell.setValue(SpreadsheetApp.newCellImage().setSourceUrl(qrUrl_(site.code)).setAltTextTitle(`${site.name}表單 QR code`).setAltTextDescription(siteFormUrl_(site.code)).build());
       sheet.setRowHeight(site.row, 120);
       sheet.setColumnWidth(column, 130);
+    }
+    const qr = needs.qr || needs.poster ? fetchQr_(site.code) : null;
+    if (needs.qr) driveUpload_({ name: `${site.name}${site.code}_QRcode.png`, parents: [folder.id] }, { kind: 'qr', site: site.code }, qr);
+    if (needs.poster) {
+      posterTemplate = posterTemplate || fetchTemplate_('poster.pptx', OFFICE_MIME.PPTX);
+      savePoster_(site, name, folder, poster, qr, posterTemplate);
+    }
+    if (needs.guide) {
+      guideTemplate = guideTemplate || readGuideTemplate_();
+      saveGuide_(site, folder, guideTemplate);
     }
   });
   return left;
