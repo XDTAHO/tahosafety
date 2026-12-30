@@ -58,6 +58,9 @@ function extractAndTranslate() {
     }
   }
 
+  // 1c. 廠名
+  readSites().forEach(site => { if (site.name) textSet.add(site.name); });
+
   const allTexts = Array.from(textSet);
   if (allTexts.length === 0) return 0;
 

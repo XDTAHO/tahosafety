@@ -49,7 +49,9 @@ function buildFormContent() {
   const i18n = { supported_languages: [] };
   const missing = {};
   const uiTexts = getUiTexts();
-  const usedTexts = new Set([...Object.keys(uiTexts), config.FORM_TITLE, config.FORM_SUBTITLE, config.SUCCESS_MSG].filter(Boolean).map(String));
+  const sites = readSites().map(site => ({ code: site.code, name: site.name, open: site.open, names: {} }));
+  const siteNames = new Set(sites.map(site => site.name));
+  const usedTexts = new Set([...Object.keys(uiTexts), config.FORM_TITLE, config.FORM_SUBTITLE, config.SUCCESS_MSG, ...siteNames].filter(Boolean).map(String));
   questions.forEach(q => [q.label, ...q.options.split('|').map(o => o.trim())].filter(Boolean).forEach(text => usedTexts.add(text)));
 
   const i18nSheet = ss.getSheetByName(SHEET_NAMES.I18N);
@@ -65,8 +67,10 @@ function buildFormContent() {
       const text = String(table[r][c]).trim();
       if (!original) continue;
       const isDone = text && text !== 'TIMEOUT'; // TIMEOUT 是翻譯中斷的記號，不能發佈出去
-      dict[original] = isDone ? text : original;
       if (isDone) translated.add(original);
+      // 廠名的翻譯跟著各廠，訪客的網頁才不會收到其他廠的名稱
+      if (siteNames.has(original)) sites.filter(site => isDone && site.name === original).forEach(site => { site.names[code] = text; });
+      else dict[original] = isDone ? text : original;
     }
     i18n.supported_languages.push({ code: code, label: label });
     i18n[`dict_${code}`] = JSON.stringify(dict);
@@ -75,9 +79,6 @@ function buildFormContent() {
       if (lacking.length > 0) missing[label] = lacking;
     }
   }
-
-  // 4. 廠區：代碼、廠名、是否開放
-  const sites = readSites().map(site => ({ code: site.code, name: site.name, open: site.open }));
 
   return { payload: { config: config, schema: { questions: questions }, i18n: i18n, sites: sites }, missing: missing };
 }

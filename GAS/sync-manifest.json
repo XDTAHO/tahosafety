@@ -1,6 +1,6 @@
 {
-  "version": "M02",
-  "notes": "多廠版：廠區設定、各廠連結、自動分流、清理往年回覆；Firebase 專案改由服務帳號決定。",
+  "version": "M03",
+  "notes": "廠名加入多語翻譯；各廠回覆檔案增加「填寫語言 (lang)」。",
   "files": [
     { "name": "MAIN", "path": "GAS/MAIN.gs" },
     { "name": "SETUP", "path": "GAS/SETUP.gs" },

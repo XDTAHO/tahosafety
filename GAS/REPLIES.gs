@@ -51,7 +51,8 @@ function distributeReplies_(deadline) {
   Object.keys(unknown).forEach(code => result.problems.push(`${unknown[code]} 筆回覆的廠區代碼「${code}」不在「${SHEET_NAMES.SITES}」，沒有分流。`));
   if (badTime.length > 0) result.problems.push(`「${SHEET_NAMES.SUBMISSIONS}」第 ${badTime.slice(0, 5).join('、')} 列的時間不是日期，沒有分流。`);
 
-  const questions = readQuestions_();
+  // 各廠檔案的欄位：全部題目，再加上填寫語言
+  const questions = readQuestions_().concat({ id: 'lang', label: '填寫語言 (lang)' });
   const columns = _answerColumns(data[0]); // 欄位 ID -> 在「回覆紀錄」的位置
   for (const group of groups.values()) {
     try {
@@ -59,7 +60,7 @@ function distributeReplies_(deadline) {
       for (let i = 0; i < group.rows.length; i += DISTRIBUTE_BATCH) {
         if (Date.now() > deadline) { result.unfinished = true; return result; }
         const batch = group.rows.slice(i, i + DISTRIBUTE_BATCH);
-        _appendToReplyFile(target, batch.map(r => r.values), columns, questions);
+        _appendToReplyFile(target, batch.map(r => r.values), columns, questions, data);
         SpreadsheetApp.flush(); // 確定各廠檔案寫好，才在主試算表標記
         _markRows(sheet, batch.map(r => r.number), group.year);
         result.count += batch.length;
@@ -110,8 +111,8 @@ function _columnNote(id) {
   return `欄位 ID：${id}（請勿刪除這個註解）`;
 }
 
-/** 寫入一批回覆到各廠檔案：時間、各題答案、紀錄編號；新增的題目插在紀錄編號前面 */
-function _appendToReplyFile(sheet, rows, sourceColumns, questions) {
+/** 寫入一批回覆到各廠檔案：時間、各題答案、紀錄編號；新增的欄位插在紀錄編號前面，並從「回覆紀錄」（allRows）補上以前的內容 */
+function _appendToReplyFile(sheet, rows, sourceColumns, questions, allRows) {
   if (sheet.getLastRow() === 0) {
     const ids = ['time', ...questions.map(q => q.id), 'id'];
     const titles = [TIME_TITLE, ...questions.map(q => q.label), ID_TITLE];
@@ -129,6 +130,10 @@ function _appendToReplyFile(sheet, rows, sourceColumns, questions) {
     const position = ids.indexOf('id') + 1;
     sheet.insertColumnBefore(position);
     _styleHeader(sheet.getRange(1, position).setValue(q.label).setNote(_columnNote(q.id)));
+    if (sheet.getLastRow() < 2 || !sourceColumns.has(q.id)) return;
+    const known = new Map(allRows.map(row => [String(row[1]).trim(), row[sourceColumns.get(q.id)]]));
+    const savedIds = sheet.getRange(2, position + 1, sheet.getLastRow() - 1, 1).getValues();
+    sheet.getRange(2, position, savedIds.length, 1).setValues(savedIds.map(([id]) => [_asText(known.get(String(id).trim()))]));
   });
 
   const existing = _replyFileIds(sheet);
