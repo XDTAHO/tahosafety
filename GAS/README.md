@@ -64,6 +64,7 @@
 請全程使用同一個 Google 帳號。
 
 1. 複製單廠版的試算表並改名。**完成第 6 步以前，不要在副本執行任何選單。**
+   打開副本的 Apps Script「專案設定」，確認「指令碼屬性」是空的；如果有內容，先全部刪除。左側「觸發條件」也應該是空的。
 2. 副本 →「擴充功能」→「Apps Script」→ 打開 `RepoSync`，全部刪除，貼上這個 repo 的 `GAS/RepoSync.gs` → 儲存。
 3. 「專案設定」→ 勾選「在編輯器中顯示『appsscript.json』」→ 回編輯器打開 `appsscript.json`，把 `oauthScopes` 換成：
 
@@ -79,13 +80,13 @@
 
    `script.scriptapp` 用來建立觸發條件；`drive.file` 只能存取程式自己建立的檔案，看不到雲端硬碟的其他檔案。
 4. 「專案設定」→「Google Cloud Platform (GCP) 專案」→「變更專案」，貼上和單廠版相同的專案編號。這個 GCP 專案要啟用 **Apps Script API** 和 **Google Drive API**。
-5. 「專案設定」→「指令碼屬性」加入：
+5. 編輯器選 `checkRepoUpdate` → 執行並授權 → 再執行 `applyRepoUpdate`，左側應出現 `SITES`、`REPLIES`。
+6. **確認第 5 步完成後**，才在「專案設定」→「指令碼屬性」加入金鑰。順序不能相反：副本裡的舊程式有了金鑰，會把單廠版線上的回覆搬走。
 
    | 屬性 | 內容 |
    |---|---|
-   | `CF_API_KEY` | 和 Cloudflare `tahosafety` 的 `CF_API_KEY` 相同 |
+   | `CF_API_KEY` | 和 Cloudflare `tahosafety` 的 `CF_API_KEY` 相同，不是單廠版的 |
    | `FIREBASE_SERVICE_ACCOUNT` | 服務帳號 JSON，和單廠版相同 |
-6. 編輯器選 `checkRepoUpdate` → 執行並授權 → 再執行 `applyRepoUpdate`。
 7. 重新整理試算表 → 選單「⚙️ 系統管理 → 初始設定」→ 填「廠區設定」→ 選單 1 → 選單 2 →「建立各廠資料夾」。
 
 ## 常見問題
