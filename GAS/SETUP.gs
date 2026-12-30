@@ -14,7 +14,7 @@ const SHEET_NAMES = {
 const SHEET_HEADERS = {
   CONFIG: ['設定鍵 (Key)', '設定值 (Value)', '說明 (Description)'],
   SCHEMA: ['欄位 ID (Field ID)', '題目 (Label)', '類型 (Type)', '是否必填 (Required)', '選項 (Options, 以 | 分隔)', '備註 (Notes)'],
-  SITES: ['廠區代碼', '廠名', '是否開放', '表單連結（自動）', '回覆資料夾（自動）', '備註'],
+  SITES: ['廠區代碼', '廠名', '是否開放', '表單連結（自動）', '回覆資料夾（自動）', '備註', 'QR code（自動）'],
   // 前 5 欄位置固定；題目的答案接在後面，標題是「題目 (欄位 ID)」
   SUBMISSIONS: ['系統時間 (Timestamp)', '紀錄編號', '廠區代碼', '廠名', '已分流年度'],
   FILES: ['廠區代碼', '廠名', '年度', '檔案名稱', '檔案連結', '檔案 ID', '建立時間']

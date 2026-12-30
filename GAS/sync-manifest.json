@@ -1,6 +1,6 @@
 {
-  "version": "M03",
-  "notes": "廠名加入多語翻譯；各廠回覆檔案增加「填寫語言 (lang)」。",
+  "version": "M04",
+  "notes": "發佈時自動產生各廠 QR code，顯示在「廠區設定」並存成圖片檔；廠名多語翻譯；各廠檔案增加填寫語言。",
   "files": [
     { "name": "MAIN", "path": "GAS/MAIN.gs" },
     { "name": "SETUP", "path": "GAS/SETUP.gs" },

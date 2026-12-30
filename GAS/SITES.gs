@@ -65,3 +65,52 @@ function writeSiteLinks_() {
     if (cell.getValue() !== siteFormUrl_(site.code)) cell.setValue(siteFormUrl_(site.code));
   });
 }
+
+/** 「廠區設定」的 QR code 欄；舊的工作表沒有這一欄時，接在最右邊 */
+function qrColumn_(sheet) {
+  const title = SHEET_HEADERS.SITES[SHEET_HEADERS.SITES.length - 1];
+  const width = Math.max(sheet.getLastColumn(), SHEET_HEADERS.SITES.length - 1);
+  const found = sheet.getRange(1, 1, 1, width).getValues()[0].findIndex(text => String(text).trim() === title);
+  if (found >= 0) return found + 1;
+  _ensureSize(sheet, 1, width + 1);
+  _styleHeader(sheet.getRange(1, width + 1).setValue(title));
+  return width + 1;
+}
+
+/**
+ * 準備各廠的資料夾和 QR code：圖片檔存進該廠資料夾，並顯示在「廠區設定」。
+ * 已經有的不會重做；onlyMissing＝只處理表格裡還缺少的廠（發佈後使用）。回傳還沒處理完的廠數
+ */
+function prepareSites_(onlyMissing) {
+  const deadline = Date.now() + 3.5 * 60 * 1000;
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.SITES);
+  const column = qrColumn_(sheet);
+  let left = 0;
+  readSites().forEach(site => {
+    const cell = sheet.getRange(site.row, column);
+    if (onlyMissing && cell.getValue() !== '' && sheet.getRange(site.row, 5).getValue() !== '') return;
+    if (Date.now() > deadline) { left++; return; }
+
+    const folder = getSiteFolder_(site);
+    const mark = { kind: 'qr', site: site.code };
+    if (!driveFind_(mark)) driveUpload_({ name: `${site.name}${site.code}_QRcode.png`, parents: [folder.id] }, mark, fetchQr_(site.code));
+    if (cell.getValue() === '') {
+      cell.setValue(SpreadsheetApp.newCellImage().setSourceUrl(qrUrl_(site.code)).setAltTextTitle(`${site.name}表單 QR code`).setAltTextDescription(siteFormUrl_(site.code)).build());
+      sheet.setRowHeight(site.row, 120);
+      sheet.setColumnWidth(column, 130);
+    }
+  });
+  return left;
+}
+
+function qrUrl_(code) {
+  return `${SITE_URL}/api/qr?site=${code}`;
+}
+
+/** QR code 圖片（PNG） */
+function fetchQr_(code) {
+  const response = UrlFetchApp.fetch(qrUrl_(code), { muteHttpExceptions: true });
+  const blob = response.getBlob();
+  if (response.getResponseCode() !== 200 || blob.getContentType() !== 'image/png') throw new Error(`讀不到 QR code（回應 ${response.getResponseCode()}）。`);
+  return blob;
+}
