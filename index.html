@@ -49,15 +49,12 @@
     <div id="formContainer">
       
       <!-- 表單頭部 -->
-      <div class="bg-white rounded-t-2xl md:rounded-t-3xl border-b-8 border-blue-800 shadow-2xl overflow-hidden">
-        <div class="bg-gradient-to-r from-blue-800 to-blue-600 p-6 md:p-10 text-white text-center">
-          <div class="flex items-center justify-center space-x-2 md:space-x-3 mb-2 md:mb-4">
-            <i class="fas fa-user-shield text-3xl md:text-4xl"></i>
-            <h1 id="mainTitle" class="text-2xl md:text-4xl font-black tracking-tight">載入中...</h1>
-          </div>
-          <h2 id="subTitle" class="text-xs md:text-xl font-bold opacity-90 uppercase tracking-widest">Loading...</h2>
-          <p id="siteName" class="hidden mt-3 md:mt-4 px-4 py-1 bg-white text-blue-800 font-black text-base md:text-xl rounded-full"></p>
+      <div class="bg-gradient-to-r from-blue-800 to-blue-600 rounded-t-2xl md:rounded-t-3xl shadow-2xl px-4 py-3 md:px-8 md:py-5 text-white text-center">
+        <div class="flex flex-wrap items-center justify-center gap-x-2 md:gap-x-3 gap-y-1">
+          <h1 id="mainTitle" class="text-lg md:text-2xl font-black tracking-tight leading-tight">載入中...</h1>
+          <p id="siteName" class="hidden px-3 py-0.5 bg-white text-blue-800 font-black text-sm md:text-base rounded-full"></p>
         </div>
+        <h2 id="subTitle" class="mt-1 text-[11px] md:text-sm font-medium opacity-90 leading-snug">Loading...</h2>
       </div>
 
       <!-- 載入中動畫 -->
@@ -121,6 +118,7 @@
     // 廠區代碼來自網址，例如 https://tahosafety.pages.dev/?site=XD
     const siteCode = (new URLSearchParams(location.search).get('site') || '').trim().toUpperCase();
     let site = { code: siteCode, name: '' };
+    const siteName = () => site.names?.[currentLang] || site.name; // 目前語言的廠名，沒有翻譯時顯示中文
 
     // 台灣今天的日期（YYYY-MM-DD）
     const taipeiToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -238,10 +236,10 @@
       
       document.getElementById('successTitle').innerText = t('提交成功！');
       document.getElementById('resetBtnText').innerText = t('填寫下一份');
-      document.getElementById('siteName').innerText = site.name;
+      document.getElementById('siteName').innerText = siteName();
       document.getElementById('siteName').classList.replace('hidden', 'inline-block');
       document.getElementById('receiptSiteLabel').innerText = t('廠區');
-      document.getElementById('receiptSite').innerText = site.name;
+      document.getElementById('receiptSite').innerText = siteName() === site.name ? site.name : `${siteName()}（${site.name}）`; // 附上中文，方便現場人員核對
       document.getElementById('receiptNameLabel').innerText = t('姓名');
       document.getElementById('receiptTimeLabel').innerText = t('填寫時間');
       document.getElementById('receiptIdLabel').innerText = t('紀錄編號');
