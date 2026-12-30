@@ -6,18 +6,18 @@
 //   TURNSTILE_SITE_KEY        Turnstile 網站金鑰（可公開，由 /api/form 交給網頁）
 //   TURNSTILE_SECRET_KEY      Turnstile 密鑰（Secret）
 
-const PROJECT_ID = "tahoxdsafty"; // 和單廠版共用 Firebase 專案，但回覆放在不同的集合，互不影響
+// Firebase 專案由服務帳號 JSON 的 project_id 決定，換專案時只要換金鑰
 const COLLECTION = "submissions_multi"; // 和 GAS/SYNC.gs 相同
-const DOCUMENTS = `projects/${PROJECT_ID}/databases/(default)/documents`;
+const documentsPath = (env) => `projects/${JSON.parse(env.FIREBASE_SERVICE_ACCOUNT).project_id}/databases/(default)/documents`;
 const PAYLOAD_KEY = "form_multi_v1"; // 和 form.js 相同
 const MAX_BODY_LENGTH = 50000;
 const MAX_TEXT_LENGTH = 500; // 和 index.html 的 maxlength 相同
 
 export async function onRequest({ request, env }) {
-  // 給試算表「系統狀態」檢查設定是否完整，不透露任何金鑰
+  // 給試算表「系統狀態」檢查設定是否完整，不透露任何金鑰；project 用來確認和試算表是同一個 Firebase 專案
   if (request.method === "GET") {
     const accessToken = await getAccessToken(env).catch(() => null);
-    return reply(200, { ready: Boolean(accessToken), turnstile: hasTurnstile(env) });
+    return reply(200, { ready: Boolean(accessToken), turnstile: hasTurnstile(env), project: accessToken ? JSON.parse(env.FIREBASE_SERVICE_ACCOUNT).project_id : "" });
   }
   if (request.method !== "POST") return reply(405, { code: "method-not-allowed" });
 
@@ -58,12 +58,13 @@ export async function onRequest({ request, env }) {
   };
   const fields = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { stringValue: value }]));
 
-  const response = await fetch(`https://firestore.googleapis.com/v1/${DOCUMENTS}:commit`, {
+  const documents = documentsPath(env);
+  const response = await fetch(`https://firestore.googleapis.com/v1/${documents}:commit`, {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       writes: [{
-        update: { name: `${DOCUMENTS}/${COLLECTION}/${data.id}`, fields },
+        update: { name: `${documents}/${COLLECTION}/${data.id}`, fields },
         updateTransforms: [{ fieldPath: "createdAt", setToServerValue: "REQUEST_TIME" }],
         currentDocument: { exists: false }
       }]
