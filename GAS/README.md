@@ -79,19 +79,21 @@
    ```
 
    `script.scriptapp` 用來建立觸發條件；`drive.file` 只能存取程式自己建立的檔案，看不到雲端硬碟的其他檔案。
-4. 「專案設定」→「Google Cloud Platform (GCP) 專案」→「變更專案」，貼上和單廠版相同的專案編號。這個 GCP 專案要啟用 **Apps Script API** 和 **Google Drive API**。
+4. 「專案設定」→「Google Cloud Platform (GCP) 專案」→「變更專案」，貼上多廠版 Firebase 專案的專案編號。這個 GCP 專案要先啟用 **Apps Script API** 和 **Google Drive API**，並完成 OAuth 同意畫面（外部、發布為「實際運作中」）。
+
+   開始使用後不要再換 GCP 專案或 Google 帳號：`drive.file` 只認得同一個專案建立的檔案，換了就找不到原本的回覆檔案。
 5. 編輯器選 `checkRepoUpdate` → 執行並授權 → 再執行 `applyRepoUpdate`，左側應出現 `SITES`、`REPLIES`。
 6. **確認第 5 步完成後**，才在「專案設定」→「指令碼屬性」加入金鑰。順序不能相反：副本裡的舊程式有了金鑰，會把單廠版線上的回覆搬走。
 
    | 屬性 | 內容 |
    |---|---|
    | `CF_API_KEY` | 和 Cloudflare `tahosafety` 的 `CF_API_KEY` 相同，不是單廠版的 |
-   | `FIREBASE_SERVICE_ACCOUNT` | 服務帳號 JSON，和單廠版相同 |
+   | `FIREBASE_SERVICE_ACCOUNT` | 多廠版 Firebase 專案的服務帳號 JSON，和 Cloudflare `tahosafety` 的相同，不是單廠版的 |
 7. 重新整理試算表 → 選單「⚙️ 系統管理 → 初始設定」→ 填「廠區設定」→ 選單 1 → 選單 2 →「建立各廠資料夾」。
 
 ## 常見問題
 
-- **「還沒有啟用 Google Drive API」**：到 Google Cloud 的 `tahoxdsafty` 專案啟用後，等幾分鐘再試。
+- **「還沒有啟用 Google Drive API」**：到 Apps Script 連結的 Google Cloud 專案啟用後，等幾分鐘再試。
 - **「缺少雲端硬碟權限」**：確認第 3 步的 `oauthScopes`，再執行任一選單重新授權。
 - **「備份沒有成功」**：Apps Script 每個專案最多 200 個版本，到「專案記錄」刪除舊版本。
 - **貼執行記錄給別人看**：指令碼屬性的值請勿截圖外傳。

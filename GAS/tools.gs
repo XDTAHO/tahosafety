@@ -140,6 +140,8 @@ function menuSystemStatus() {
     const response = UrlFetchApp.fetch(WORKER_URL.replace('/form', '/submit'), { muteHttpExceptions: true });
     const state = JSON.parse(response.getContentText());
     if (!state.ready) return '⚠️ 伺服器端還沒設定好（Cloudflare 的 FIREBASE_SERVICE_ACCOUNT）';
+    const project = serviceAccount_().project_id;
+    if (state.project !== project) return `⚠️ Cloudflare 和試算表用的是不同的 Firebase 專案（${state.project}、${project}），回覆會收不到。請把兩邊的 FIREBASE_SERVICE_ACCOUNT 改成相同。`;
     return state.turnstile ? '伺服器檢查、機器人驗證都已啟用' : '⚠️ 還沒啟用機器人驗證（Cloudflare 的 TURNSTILE_SITE_KEY、TURNSTILE_SECRET_KEY）';
   });
   lines.push('');

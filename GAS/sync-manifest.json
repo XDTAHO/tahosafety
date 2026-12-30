@@ -1,6 +1,6 @@
 {
-  "version": "M01",
-  "notes": "多廠版第一版：廠區設定、各廠連結、自動分流到各廠檔案、清理往年回覆。",
+  "version": "M02",
+  "notes": "多廠版：廠區設定、各廠連結、自動分流、清理往年回覆；Firebase 專案改由服務帳號決定。",
   "files": [
     { "name": "MAIN", "path": "GAS/MAIN.gs" },
     { "name": "SETUP", "path": "GAS/SETUP.gs" },

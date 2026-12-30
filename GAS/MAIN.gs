@@ -3,28 +3,23 @@
  * 負責處理 OAuth2 認證與安全的 API 呼叫
  */
 
-const FIREBASE_CONFIG = {
-  PROJECT_ID: 'tahoxdsafty' // 和單廠版共用 Firebase 專案，但回覆放在不同的集合
-};
-
-const FIRESTORE_BASE_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.PROJECT_ID}/databases/(default)/documents`;
+/** 服務帳號 JSON；Firebase 專案由裡面的 project_id 決定，換專案時只要換這個指令碼屬性 */
+function serviceAccount_() {
+  const text = PropertiesService.getScriptProperties().getProperty('FIREBASE_SERVICE_ACCOUNT');
+  if (!text) throw new Error('尚未設定 FIREBASE_SERVICE_ACCOUNT 指令碼屬性！');
+  let account;
+  try { account = JSON.parse(text); } catch (error) { account = null; }
+  if (!account || !account.project_id || !account.client_email || !account.private_key) {
+    throw new Error('FIREBASE_SERVICE_ACCOUNT 格式錯誤，請貼上服務帳號 JSON 檔案的完整內容。');
+  }
+  return account;
+}
 
 /**
  * 取得 Service Account 的 OAuth2 Access Token
  */
 function getFirestoreAccessToken() {
-  const serviceAccountJson = PropertiesService.getScriptProperties().getProperty('FIREBASE_SERVICE_ACCOUNT');
-  
-  if (!serviceAccountJson) {
-    throw new Error('尚未設定 FIREBASE_SERVICE_ACCOUNT 指令碼屬性！');
-  }
-
-  let serviceAccount;
-  try {
-    serviceAccount = JSON.parse(serviceAccountJson);
-  } catch (e) {
-    throw new Error('FIREBASE_SERVICE_ACCOUNT 格式錯誤，必須是合法的 JSON 字串。');
-  }
+  const serviceAccount = serviceAccount_();
 
   const header = {
     alg: 'RS256',
@@ -80,7 +75,7 @@ function getFirestoreAccessToken() {
  * 基礎 Firestore API 請求封裝 (使用 OAuth2 授權)
  */
 function callFirestore(endpoint, method = 'GET', payload = null) {
-  const url = FIRESTORE_BASE_URL + (endpoint.startsWith(':') ? '' : '/') + endpoint;
+  const url = `https://firestore.googleapis.com/v1/projects/${serviceAccount_().project_id}/databases/(default)/documents` + (endpoint.startsWith(':') ? '' : '/') + endpoint;
   
   // 取得超級管理員權限的 Token
   const accessToken = getFirestoreAccessToken();

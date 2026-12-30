@@ -7,7 +7,7 @@
 const PUBLISH_KEY_PROPERTY = 'CF_API_KEY';
 
 // 匯入回覆：每批筆數，以及安全時間（GAS 上限 6 分鐘；沒處理完的留在雲端，下次再匯入）
-const SUBMISSION_COLLECTION = 'submissions_multi'; // 和 functions/api/submit.js 相同；單廠版用的是 submissions，不可以混用
+const SUBMISSION_COLLECTION = 'submissions_multi'; // 和 functions/api/submit.js 相同
 const IMPORT_BATCH_SIZE = 200;
 const IMPORT_MAX_MS = 2.5 * 60 * 1000;
 const RUN_MAX_MS = 4.5 * 60 * 1000;
