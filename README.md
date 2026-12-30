@@ -2,7 +2,7 @@
 
 訪客與員工用手機填寫的風險危害告知表單。各廠共用題目，每廠有自己的連結：`https://tahosafety.pages.dev/?site=廠區代碼`，例如 `?site=XD`。
 
-由單廠穩定版 V1.0（[XDTAHO/Tahoxdsafty](https://github.com/XDTAHO/Tahoxdsafty)）延伸。兩版的網站、題目、金鑰、試算表和回覆暫存都分開，互不影響。
+由單廠穩定版 V1.0（[XDTAHO/Tahoxdsafty](https://github.com/XDTAHO/Tahoxdsafty)）延伸。兩版的網站、題目、金鑰、試算表和 Firebase 專案都分開，互不影響。
 
 | 位置 | 內容 |
 |---|---|
@@ -26,7 +26,7 @@ Pages → `tahosafety` → 設定（Production）。修改後要重新部署才�
 |---|---|---|
 | `KV_BINDING` | KV 繫結 | 存放目前線上的題目與廠區；要用新的命名空間，不可以和單廠版共用 |
 | `CF_API_KEY` | Secret | 試算表發佈用的金鑰，不要和單廠版相同 |
-| `FIREBASE_SERVICE_ACCOUNT` | Secret | 服務帳號 JSON，寫入回覆用 |
+| `FIREBASE_SERVICE_ACCOUNT` | Secret | 多廠版自己的 Firebase 專案的服務帳號 JSON。要和主試算表的指令碼屬性相同；換專案時兩邊一起換，不用改程式 |
 | `TURNSTILE_SITE_KEY` | Text | Turnstile 網站金鑰 |
 | `TURNSTILE_SECRET_KEY` | Secret | Turnstile 密鑰 |
 
