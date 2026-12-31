@@ -1,0 +1,16 @@
+{
+  "version": "M06",
+  "notes": "「廠區設定」增加「刪除（勾選）」欄；系統管理增加「刪除勾選的廠」（需要密碼）。",
+  "files": [
+    { "name": "MAIN", "path": "GAS/MAIN.gs" },
+    { "name": "SETUP", "path": "GAS/SETUP.gs" },
+    { "name": "SITES", "path": "GAS/SITES.gs" },
+    { "name": "SYNC", "path": "GAS/SYNC.gs" },
+    { "name": "REPLIES", "path": "GAS/REPLIES.gs" },
+    { "name": "DOCS", "path": "GAS/DOCS.gs" },
+    { "name": "I18N", "path": "GAS/I18N.gs" },
+    { "name": "tools", "path": "GAS/tools.gs" },
+    { "name": "RepoSync", "path": "GAS/RepoSync.gs" }
+  ],
+  "keep": []
+}
