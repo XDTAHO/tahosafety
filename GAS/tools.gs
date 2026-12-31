@@ -3,6 +3,7 @@
  */
 
 function onOpen() {
+  try { addDeleteColumn_(); } catch (error) { console.warn(error); } // 只有檢視權限時無法新增，不影響選單
   const ui = SpreadsheetApp.getUi();
   ui.createMenu('🚀 訪客系統管理')
     .addItem('1. 🌐 更新翻譯', 'menuExtractAndTranslate')
@@ -16,6 +17,7 @@ function onOpen() {
     .addSubMenu(ui.createMenu('⚙️ 系統管理')
       .addItem('初始設定', 'menuSetup')
       .addItem('清理往年的回覆紀錄', 'menuCleanReplies')
+      .addItem('🗑️ 刪除勾選的廠', 'menuDeleteSites')
       .addSeparator()
       .addItem('檢查並更新程式', 'menuCheckUpdate')
       .addItem('退回上一版程式', 'menuRestoreBackup'))
@@ -151,10 +153,7 @@ function menuSystemStatus() {
     return state.turnstile ? '伺服器檢查、機器人驗證都已啟用' : '⚠️ 還沒啟用機器人驗證（Cloudflare 的 TURNSTILE_SITE_KEY、TURNSTILE_SECRET_KEY）';
   });
   lines.push('');
-  section('雲端待匯入', () => {
-    const response = callFirestore(`${SUBMISSION_COLLECTION}?pageSize=300&mask.fieldPaths=__name__`, 'GET');
-    return `${(response.documents || []).length} 筆${response.nextPageToken ? '以上' : ''}`;
-  });
+  section('雲端待匯入', () => waitingInCloud_() || '0 筆');
   section('還沒分流', () => {
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.SUBMISSIONS);
     const waiting = sheet.getLastRow() < 2 ? 0 : sheet.getRange(2, 2, sheet.getLastRow() - 1, 4).getValues().filter(row => row[0] !== '' && row[3] === '').length;
@@ -348,5 +347,61 @@ function menuCleanReplies() {
     ui.alert('清理完成', `已刪除 ${count} 筆。${left > 0 ? `\n還有 ${left} 筆沒處理完，請再執行一次。` : ''}`, ui.ButtonSet.OK);
   } catch (error) {
     ui.alert('沒有清理完成', error.message, ui.ButtonSet.OK);
+  }
+}
+
+/** 刪除「廠區設定」勾選的廠：密碼 → 檢查雲端有沒有還沒匯入的回覆 → 兩次確認 → 刪除 */
+function menuDeleteSites() {
+  const ui = SpreadsheetApp.getUi();
+  try {
+    addDeleteColumn_();
+    const sites = checkedSites_();
+    if (sites.length === 0) {
+      ui.alert('沒有勾選要刪除的廠', `請先在「${SHEET_NAMES.SITES}」的「${DELETE_TITLE}」欄勾選，再執行一次。`, ui.ButtonSet.OK);
+      return;
+    }
+    const names = sites.map(site => `${site.name}（${site.code}）`);
+
+    const password = PropertiesService.getScriptProperties().getProperty(DELETE_PASSWORD_PROPERTY) || '';
+    if (!password.trim()) throw new Error(`還沒設定刪除密碼。請到 Apps Script「專案設定 → 指令碼屬性」新增 ${DELETE_PASSWORD_PROPERTY}，值是您自訂的密碼。`);
+    const asked = ui.prompt('刪除廠區：輸入密碼', `要刪除：\n${_bulletList(names)}\n\n請輸入刪除密碼：`, ui.ButtonSet.OK_CANCEL);
+    if (asked.getSelectedButton() !== ui.Button.OK) return;
+    if (asked.getResponseText().trim() !== password.trim()) {
+      ui.alert('密碼不正確', '沒有刪除任何資料。', ui.ButtonSet.OK);
+      return;
+    }
+    checkPublishSettled_();
+
+    const waiting = waitingInCloud_();
+    if (waiting) {
+      if (ui.alert('還有回覆沒有下載', `雲端還有 ${waiting}回覆沒有匯入主試算表（包含所有廠）。\n\n要先匯入再繼續嗎？按「否」會停止，不刪除任何資料。`, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+      syncSubmissionsFromFirestore();
+      if (waitingInCloud_()) throw new Error('還有回覆沒匯入完，請先執行選單 3，再試一次。');
+    }
+
+    const details = sites.map((site, index) => {
+      const usage = siteUsage_(site);
+      return `${names[index]}：回覆紀錄 ${usage.replies} 筆${usage.waiting > 0 ? `（⚠️ 其中 ${usage.waiting} 筆還沒存到該廠檔案）` : ''}、各廠回覆檔案 ${usage.files.length} 個`;
+    });
+    const first = [
+      _bulletList(details), '',
+      '刪除後：',
+      '• 首頁入口、表單連結和已張貼的 QR code 都不能再填寫',
+      `• 「${SHEET_NAMES.SUBMISSIONS}」中該廠的回覆會刪除`,
+      '• 該廠資料夾（回覆檔案、海報、說明）會移到雲端硬碟垃圾桶，30 天後由 Google 永久刪除',
+      `• 「${SHEET_NAMES.SITES}」那一列清空，代碼可以重新使用`, '',
+      '需要保留紀錄時，請先按「否」，把該廠的回覆檔案另外下載保存。', '',
+      '要繼續嗎？'
+    ];
+    if (ui.alert('第 1 次確認', first.join('\n'), ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+    if (ui.alert('第 2 次確認', `最後一次確認，真的要刪除以下 ${sites.length} 廠的資料嗎？\n\n${_bulletList(names)}\n\n按「是」立即開始，約需 2 分鐘，完成前請不要關閉試算表。`, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+
+    const result = withLock_(() => deleteSites_(sites));
+    const lines = result.done.map(site => `• ${site.name}（${site.code}）：已刪除 ${site.replies} 筆回覆，代碼可以重新使用`);
+    if (result.left > 0) lines.push('', `⚠️ 時間不夠，還有 ${result.left} 廠沒處理完。勾選還在，請再執行一次。`);
+    lines.push('', '刪錯時：資料夾可以在 30 天內從雲端硬碟垃圾桶還原；主試算表的內容可以用「檔案 → 版本記錄」查回。');
+    ui.alert(result.left > 0 ? '還沒全部刪除' : '刪除完成', lines.join('\n'), ui.ButtonSet.OK);
+  } catch (error) {
+    ui.alert('沒有刪除完成', error.message, ui.ButtonSet.OK);
   }
 }

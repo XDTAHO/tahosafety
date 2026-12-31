@@ -34,7 +34,7 @@ function checkSites(sites, usedCodes) {
     names.add(site.name);
   });
   usedCodes.filter(code => !codes.has(code)).forEach(code =>
-    errors.push(`代碼「${code}」已經在使用，不能刪除或修改。要停用請保留這一列，把「是否開放」取消勾選。`));
+    errors.push(`代碼「${code}」已經在使用，不能刪除或修改。要停用請保留這一列，把「是否開放」取消勾選；要刪除整個廠，請保留這一列並勾選「${DELETE_TITLE}」，再執行「系統管理 → 刪除勾選的廠」。`));
 
   const closed = sites.filter(site => !site.open).map(site => site.name);
   if (closed.length > 0) warnings.push(`沒有開放填寫的廠區：${closed.join('、')}`);
@@ -136,4 +136,131 @@ function fetchQr_(code) {
   const blob = response.getBlob();
   if (response.getResponseCode() !== 200 || blob.getContentType() !== 'image/png') throw new Error(`讀不到 QR code（回應 ${response.getResponseCode()}）。`);
   return blob;
+}
+
+// ---------------------------------------------------------------- 刪除整個廠
+
+const DELETE_PASSWORD_PROPERTY = 'SITE_DELETE_PASSWORD'; // 指令碼屬性，密碼不要寫進程式（repo 是公開的）
+const KV_SETTLE_MS = 70 * 1000; // Cloudflare KV 更新到各地最多約 1 分鐘
+
+/** 「刪除（勾選）」欄的位置；還沒有這一欄時回傳 0 */
+function deleteColumn_(sheet) {
+  return sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues()[0].findIndex(text => String(text).trim() === DELETE_TITLE) + 1;
+}
+
+/** 「廠區設定」加上刪除勾選欄（K 欄；K 欄已有內容時放在最右邊）。已經有就不動，有新增時回傳 true */
+function addDeleteColumn_() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.SITES);
+  if (!sheet || deleteColumn_(sheet) > 0) return false;
+  _ensureSize(sheet, 2, DELETE_COLUMN);
+  const isFree = sheet.getRange(1, DELETE_COLUMN, sheet.getMaxRows(), 1).getValues().every(([value]) => value === '');
+  const column = isFree ? DELETE_COLUMN : sheet.getLastColumn() + 1;
+  _ensureSize(sheet, 2, column);
+  _styleHeader(sheet.getRange(1, column).setValue(DELETE_TITLE)).setBackground('#b91c1c');
+  sheet.getRange(2, column, sheet.getMaxRows() - 1, 1).insertCheckboxes();
+  return true;
+}
+
+/** 勾選刪除的廠；代碼有問題時停止，避免刪錯 */
+function checkedSites_() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.SITES);
+  const column = deleteColumn_(sheet);
+  if (column === 0) return [];
+  const marks = sheet.getRange(1, column, sheet.getLastRow(), 1).getValues();
+  const all = readSites();
+  const chosen = all.filter(site => marks[site.row - 1][0] === true);
+  chosen.forEach(site => {
+    if (!SITE_CODE_PATTERN.test(site.code)) throw new Error(`第 ${site.row} 列的代碼「${site.code}」不正確，無法判斷要刪除哪一廠。`);
+    if (all.filter(other => other.code === site.code).length > 1) throw new Error(`代碼「${site.code}」重複出現，無法判斷要刪除哪一列。請先修正。`);
+  });
+  return chosen;
+}
+
+/** 一廠目前有哪些資料，給確認視窗使用 */
+function siteUsage_(site) {
+  const rows = submissionRows_(site.code);
+  return {
+    replies: rows.length,
+    waiting: rows.filter(row => row.isWaiting).length,
+    files: driveList_({ site: site.code }).filter(file => file.appProperties.kind === 'replies').map(file => file.name)
+  };
+}
+
+/** 「回覆紀錄」裡某廠的列：[{ number, isWaiting }]，isWaiting＝還沒分流到該廠檔案 */
+function submissionRows_(code) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.SUBMISSIONS);
+  if (sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 3, sheet.getLastRow() - 1, 3).getValues()
+    .map(([code, , year], index) => ({ code: String(code).trim(), number: index + 2, isWaiting: year === '' }))
+    .filter(row => row.code === code);
+}
+
+/**
+ * 刪除勾選的廠；確認過後才呼叫，expected 是確認時看到的內容。
+ * 順序：先停止線上填寫，等各地生效並收完最後的回覆，再刪除資料，最後才清空「廠區設定」那一列。
+ * 中途失敗時勾選還在，直接再執行一次就會接著做。
+ * 回傳 { done: [{ name, code, replies }], left: 還沒處理的廠數 }
+ */
+function deleteSites_(expected) {
+  const deadline = Date.now() + 4.5 * 60 * 1000;
+  const sites = checkedSites_();
+  if (siteKey_(sites) !== siteKey_(expected)) throw new Error('確認期間勾選的廠有變動，沒有刪除任何資料。請重新操作一次。');
+
+  const codes = sites.map(site => site.code);
+  if (removeLiveSites_(codes)) {
+    Utilities.sleep(KV_SETTLE_MS);
+    importSubmissions_(Date.now() + 60 * 1000); // 等待期間送出的回覆一起處理，不會留在雲端
+  }
+
+  const done = [];
+  for (const site of sites) {
+    if (Date.now() > deadline) break;
+    releaseDriveFiles_(site.code);
+    const rows = submissionRows_(site.code);
+    if (deleteRows_(rows, deadline) < rows.length) break;
+    const list = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.FILES);
+    const files = list.getDataRange().getValues().map((row, index) => ({ code: String(row[0]).trim(), number: index + 1 })).filter(row => row.number > 1 && row.code === site.code);
+    removeRows_(list, files);
+    clearSiteRow_(site.row);
+    done.push({ name: site.name, code: site.code, replies: rows.length });
+  }
+  SpreadsheetApp.flush();
+  return { done: done, left: sites.length - done.length };
+}
+
+function siteKey_(sites) {
+  return JSON.stringify(sites.map(site => [site.row, site.code, site.name]));
+}
+
+/** 從線上移除廠區，題目和其他廠不變；線上原本就沒有這些廠時回傳 false */
+function removeLiveSites_(codes) {
+  const live = fetchLiveForm();
+  const sites = live.sites.filter(site => !codes.includes(site.code));
+  if (sites.length === live.sites.length) return false;
+  publishForm({ version: live.version, config: live.config, schema: live.schema, i18n: live.i18n, sites: sites });
+  return true;
+}
+
+/**
+ * 把一廠的資料夾和檔案移到垃圾桶，並取消註記：代碼可以重新使用，之後從垃圾桶還原也不會被當成新廠的檔案。
+ * 資料夾最後處理，中途失敗再執行時仍找得到剩下的檔案
+ */
+function releaseDriveFiles_(code) {
+  const files = driveList_({ site: code });
+  const folders = files.filter(file => file.appProperties.kind === 'folder');
+  const isInside = file => (file.parents || []).some(id => folders.some(folder => folder.id === id));
+  files.filter(file => !folders.includes(file)).concat(folders).forEach(file => {
+    const change = { appProperties: { kind: 'deleted', site: null, deletedSite: code } };
+    if (!isInside(file)) change.trashed = true; // 資料夾裡的檔案跟著資料夾一起進垃圾桶，還原時也會一起回來
+    driveApi_('patch', `/${file.id}?fields=id`, change);
+  });
+}
+
+/** 清空「廠區設定」的一列，可以直接填入新的廠 */
+function clearSiteRow_(row) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.SITES);
+  sheet.getRange(row, 1, 1, sheet.getLastColumn()).clearContent();
+  sheet.getRange(row, 3).setValue(false);
+  sheet.getRange(row, deleteColumn_(sheet)).setValue(false);
+  sheet.setRowHeight(row, 21);
 }
