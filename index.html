@@ -38,11 +38,57 @@
     .custom-input:checked + .custom-label-emerald .text-desc { color: #ffffff !important; }
     .custom-input:checked + .custom-label-emerald .icon-unchecked { display: none !important; }
     .custom-input:checked + .custom-label-emerald .icon-checked { display: inline-block !important; }
+    /* ---- 首頁入口 ---- */
+    [hidden] { display: none !important; }
+    .portal {
+      position: fixed; inset: 0; overflow-y: auto; color: #fff; text-align: center;
+      background: linear-gradient(160deg, #0b1f4d 0%, #1e40af 55%, #2563eb 100%);
+    }
+    .portal-inner {
+      position: relative; z-index: 1; box-sizing: border-box; min-height: 100%; max-width: 1180px; margin: 0 auto;
+      padding: clamp(40px, 8vh, 96px) 20px clamp(110px, 20vh, 200px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .portal-scene { position: fixed; left: 0; bottom: 0; width: 100%; height: clamp(90px, 22vh, 220px); }
+    .portal h1 { margin: 0; font-size: clamp(30px, 5.2vw, 60px); font-weight: 900; line-height: 1.2; text-wrap: balance; }
+    .portal-subtitle { margin: 16px 0 0; max-width: 40em; font-size: clamp(15px, 1.6vw, 19px); line-height: 1.7; color: #dbe6ff; text-wrap: balance; white-space: pre-line; }
+    .portal-prompt { margin: clamp(28px, 5vh, 52px) 0 18px; font-size: clamp(17px, 1.8vw, 21px); font-weight: 800; }
+    .portal-sites { --gap: 16px; width: 100%; display: flex; flex-direction: column; gap: var(--gap); }
+    .portal-row { display: flex; justify-content: center; gap: var(--gap); }
+    .portal-site {
+      box-sizing: border-box; flex: 0 0 min(calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols)), var(--widest));
+      min-height: var(--tall); padding: 14px 18px; border-radius: 16px;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      background: #fff; color: #14306e; font-size: var(--text); font-weight: 900; line-height: 1.35; text-decoration: none;
+      box-shadow: 0 10px 24px rgba(4, 14, 45, .28); transition: background-color .15s, transform .15s;
+    }
+    .portal-site span { overflow-wrap: anywhere; text-wrap: balance; }
+    .portal-site svg { flex: none; width: 1em; height: 1em; color: #2563eb; }
+    .portal-sites.is-narrow .portal-site { padding: 12px 8px; }
+    .portal-sites.is-narrow .portal-site svg { display: none; }
+    .portal-site:hover { background: #fef3c7; transform: translateY(-3px); }
+    .portal-site:focus-visible { outline: 4px solid #fbbf24; outline-offset: 3px; }
+    .portal-site:active { transform: none; }
+    @media (prefers-reduced-motion: reduce) { .portal-site { transition: none; } .portal-site:hover { transform: none; } }
   </style>
   <link rel="stylesheet" href="/tailwind.css">
 </head>
 <!-- 【修復 2】將 min-h-screen 改為 min-h-[100dvh]，完美解決 iOS Safari 底部被遮擋的問題 -->
 <body class="bg-slate-200 min-h-[100dvh] p-2 md:p-8 text-slate-800 relative">
+
+  <!-- 首頁入口：網址沒有廠區代碼時顯示，按鈕由下方的 showPortal 產生 -->
+  <main id="portal" class="portal" hidden>
+    <svg class="portal-scene" viewBox="0 0 1200 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <path fill="#fff" opacity=".07" d="M0 200V128h90V96h70v32h60V70h110v58h50V40h26v88h64V84h130v44h70V58h24v70h56V92h120v36h60V66h100v62h60V104h110v96z"/>
+      <path fill="#06153a" opacity=".55" d="M0 200v-34h120v-30l50-22v22l50-22v22l50-22v52h90V52l6-34h20l6 34v114h60v-46h150v46h70V74l5-30h18l5 30v92h70v-38l45-20v20l45-20v20l45-20v58h295v34z"/>
+    </svg>
+    <div class="portal-inner">
+      <h1 id="portalTitle">風險危害告知</h1>
+      <p id="portalSubtitle" class="portal-subtitle"></p>
+      <p id="portalPrompt" class="portal-prompt" role="status">載入中…</p>
+      <nav id="portalSites" class="portal-sites" aria-label="選擇廠區"></nav>
+    </div>
+  </main>
 
   <div class="max-w-4xl mx-auto" id="mainAppWrapper">
     <!-- 整個表單的容器 -->
@@ -253,13 +299,60 @@
       document.getElementById('loadingOverlay').innerHTML = `<p class="text-red-600 font-bold text-lg md:text-xl text-center leading-relaxed">${esc(zh)}<br>${esc(en)}</p>`;
     };
 
+    // ---- 首頁入口 ----
+    // 把 total 個按鈕平均分到各列，每列最多 most 個：5 → 3+2，7 → 4+3，10 → 4+3+3
+    function splitRows(total, most) {
+      const rows = Math.ceil(total / most);
+      return Array.from({ length: rows }, (_, i) => Math.floor(total / rows) + (i < total % rows ? 1 : 0));
+    }
+
+    function layoutPortal(sites) {
+      const width = window.innerWidth;
+      const count = sites.length;
+      const most = width < 600 ? (count <= 5 ? 1 : 2) : width < 960 ? 3 : (count <= 16 ? 4 : 5);
+      const sizes = splitRows(count, most);
+      const box = document.getElementById('portalSites');
+      box.style.setProperty('--cols', sizes[0] || 1);
+      // 廠數少時按鈕大一點，廠數多時緊湊一點，畫面看起來都剛好
+      const [text, tall, widest] = count <= 3 ? ['24px', '112px', '340px'] : count <= 8 ? ['21px', '92px', '300px'] : ['18px', '72px', '260px'];
+      const isPhone = width < 600;
+      box.classList.toggle('is-narrow', isPhone && most === 2); // 手機並排兩欄時不放箭頭，廠名才不會斷行
+      box.style.setProperty('--text', isPhone ? (most === 1 ? '20px' : '16px') : text);
+      box.style.setProperty('--tall', isPhone ? (count <= 3 ? '84px' : '68px') : tall);
+      box.style.setProperty('--widest', isPhone ? '100%' : widest);
+      let next = 0;
+      box.innerHTML = sizes.map(size => `<div class="portal-row">${sites.slice(next, next += size).map(s => `
+        <a class="portal-site" href="/?site=${encodeURIComponent(s.code)}"><span>${esc(s.name)}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>`).join('')}</div>`).join('');
+    }
+
+    async function showPortal() {
+      document.getElementById('mainAppWrapper').hidden = true;
+      document.getElementById('portal').hidden = false;
+      const prompt = document.getElementById('portalPrompt');
+      try {
+        const response = await fetch('/api/form');
+        if (!response.ok) throw new Error(`回應 ${response.status}`);
+        const { title, subtitle, sites } = await response.json();
+        if (title) document.getElementById('portalTitle').innerText = title;
+        document.getElementById('portalSubtitle').innerText = subtitle;
+        prompt.innerText = sites.length > 0 ? '請選擇您要進入的廠區' : '目前沒有開放填寫的廠區';
+        layoutPortal(sites);
+        window.addEventListener('resize', () => layoutPortal(sites));
+      } catch (error) {
+        console.error('入口載入失敗:', error);
+        prompt.innerText = '載入失敗，請檢查網路後重新整理。';
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
+      if (!siteCode) { showPortal(); return; }
       try {
         const uiTextLoading = fetch('/ui-text.json').then(r => r.json()).catch(() => ({}));
         const response = await fetch('/api/form?site=' + encodeURIComponent(siteCode));
         const data = await response.json();
         if (data.code === 'unknown-site') {
           showBlocked('請使用各廠提供的連結或 QR code 開啟表單。', 'Please open the form with the link or QR code provided by the site.');
+          document.getElementById('loadingOverlay').insertAdjacentHTML('beforeend', '<a href="/" class="bg-blue-800 text-white font-black py-3 px-8 rounded-xl">選擇廠區</a>');
           return;
         }
         if (!response.ok) throw new Error("無法取得設定");

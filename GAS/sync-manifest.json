@@ -1,6 +1,6 @@
 {
-  "version": "M05",
-  "notes": "各廠資料夾自動產生 A4 海報（PDF）和使用說明；選單改名為「建立各廠資料夾、海報與說明」。",
+  "version": "M06",
+  "notes": "「廠區設定」增加「刪除（勾選）」欄；系統管理增加「刪除勾選的廠」（需要密碼）。",
   "files": [
     { "name": "MAIN", "path": "GAS/MAIN.gs" },
     { "name": "SETUP", "path": "GAS/SETUP.gs" },

@@ -1,15 +1,15 @@
 # 風險危害告知系統（多廠版）
 
-訪客與員工用手機填寫的風險危害告知表單。各廠共用題目，每廠有自己的連結：`https://tahosafety.pages.dev/?site=廠區代碼`，例如 `?site=XD`。
+訪客與員工用手機填寫的風險危害告知表單。各廠共用題目，每廠有自己的連結：`https://tahosafety.pages.dev/?site=廠區代碼`，例如 `?site=XD`。首頁（沒有 `?site=`）是入口，列出開放填寫的廠區，按鈕會依廠數自動排版。
 
 由單廠穩定版 V1.0（[XDTAHO/Tahoxdsafty](https://github.com/XDTAHO/Tahoxdsafty)）延伸。兩版的網站、題目、金鑰、試算表和 Firebase 專案都分開，互不影響。
 
 | 位置 | 內容 |
 |---|---|
-| `index.html` | 表單網頁，依網址的 `site` 顯示廠名，把回覆送到 `/api/submit` |
+| `index.html` | 首頁入口；表單網頁依網址的 `site` 顯示廠名，把回覆送到 `/api/submit` |
 | `tailwind.css` | 網頁樣式，由 `index.html` 產生，請勿手動修改 |
 | `ui-text.json` | 按鈕與提示訊息的翻譯；中文要和 `index.html` 裡 `t('…')` 的文字完全相同 |
-| `functions/api/form.js` | 提供題目與該廠廠名，接收試算表發佈的內容。換網址時要同時改 `PRODUCTION_HOST`、`functions/api/qr.js` 和 `GAS/SYNC.gs` 的 `SITE_URL` |
+| `functions/api/form.js` | 提供首頁的廠區清單、題目與該廠廠名，接收試算表發佈的內容。換網址時要同時改 `PRODUCTION_HOST`、`functions/api/qr.js` 和 `GAS/SYNC.gs` 的 `SITE_URL` |
 | `functions/api/submit.js` | 檢查回覆（廠區、機器人驗證、題目、選項、長度），通過後寫入 Firestore |
 | `functions/api/qr.js` | 產生各廠表單連結的 QR code：`/api/qr?site=XD` |
 | `lib/qrcode.js` | QR code 編碼，[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4（MIT 授權） |

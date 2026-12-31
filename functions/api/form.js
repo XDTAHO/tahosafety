@@ -1,5 +1,6 @@
 // Cloudflare Pages Function：/api/form
-// GET ?site=代碼：給網頁用，回傳題目和這一廠的廠名，不列出其他廠
+// GET：給首頁入口用，回傳標題和開放填寫的廠區（代碼、廠名）
+// GET ?site=代碼：給表單用，回傳題目和這一廠的廠名
 // GET（附發佈金鑰）：給試算表用，回傳完整內容
 // POST（附發佈金鑰）：試算表發佈新內容
 
@@ -28,6 +29,14 @@ export async function onRequest({ request, env }) {
   if (isPublisher) return reply(200, content);
 
   const code = (url.searchParams.get("site") || "").trim().toUpperCase();
+  if (!code) {
+    const isActive = String(content.config?.IS_ACTIVE).toUpperCase() !== "FALSE";
+    return reply(200, {
+      title: content.config?.FORM_TITLE || "",
+      subtitle: content.config?.FORM_SUBTITLE || "",
+      sites: isActive ? content.sites.filter((s) => s.open === true).map((s) => ({ code: s.code, name: s.name })) : []
+    });
+  }
   const site = content.sites.find((s) => s.code === code);
   if (!site) return reply(404, { code: "unknown-site" });
 

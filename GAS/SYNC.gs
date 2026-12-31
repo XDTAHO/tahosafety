@@ -218,14 +218,26 @@ function publishForm(payload) {
   PropertiesService.getScriptProperties().setProperty('LAST_PUBLISH_AT', String(Date.now()));
 }
 
-/**
- * 只切換線上表單的開放狀態：沿用線上目前的題目，不會把試算表還沒發佈的修改一起送出
- */
-function setFormOpen(isOpen) {
+/** 剛發佈完時線上內容可能還是舊的，這時不能拿來修改 */
+function checkPublishSettled_() {
   const lastPublish = Number(PropertiesService.getScriptProperties().getProperty('LAST_PUBLISH_AT') || 0);
   if (Date.now() - lastPublish < 2 * 60 * 1000) {
     throw new Error('剛剛才發佈過，線上內容可能還在更新。請等 2 分鐘再操作。');
   }
+}
+
+/** 雲端還沒匯入的回覆筆數（文字），0 筆時是空字串 */
+function waitingInCloud_() {
+  const response = callFirestore(`${SUBMISSION_COLLECTION}?pageSize=300&mask.fieldPaths=__name__`, 'GET');
+  const count = (response.documents || []).length;
+  return count === 0 ? '' : `${count} 筆${response.nextPageToken ? '以上' : ''}`;
+}
+
+/**
+ * 只切換線上表單的開放狀態：沿用線上目前的題目，不會把試算表還沒發佈的修改一起送出
+ */
+function setFormOpen(isOpen) {
+  checkPublishSettled_();
   const live = fetchLiveForm();
   const config = {};
   PUBLIC_CONFIG_KEYS.forEach(key => { if (key in live.config) config[key] = live.config[key]; });

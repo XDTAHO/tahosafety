@@ -20,6 +20,10 @@ const SHEET_HEADERS = {
   FILES: ['廠區代碼', '廠名', '年度', '檔案名稱', '檔案連結', '檔案 ID', '建立時間']
 };
 
+// 「廠區設定」的刪除勾選欄：預設放在 K 欄，之後靠標題辨識，可以搬移但不要改標題
+const DELETE_TITLE = '刪除（勾選）';
+const DELETE_COLUMN = 11;
+
 const OLD_SUBMISSIONS_NAME = '單廠版回覆紀錄';
 
 /**
@@ -55,6 +59,7 @@ function setupWorkspace() {
     done.push(`建立「${name}」工作表`);
   });
   ss.setActiveSheet(active);
+  if (addDeleteColumn_()) done.push(`「${SHEET_NAMES.SITES}」增加「${DELETE_TITLE}」欄`);
 
   // 觸發條件：每天匯入，以及「設定」工作表的核取方塊
   const handlers = ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction());

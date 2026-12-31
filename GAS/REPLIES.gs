@@ -221,7 +221,7 @@ function driveFind_(mark) {
 function driveList_(mark) {
   const all = driveMark_(mark);
   const query = Object.keys(all).map(key => `appProperties has { key='${key}' and value='${all[key]}' }`).concat('trashed = false').join(' and ');
-  return driveApi_('get', `?q=${encodeURIComponent(query)}&orderBy=createdTime&pageSize=1000&fields=${encodeURIComponent('files(id,name,appProperties)')}`).files || [];
+  return driveApi_('get', `?q=${encodeURIComponent(query)}&orderBy=createdTime&pageSize=1000&fields=${encodeURIComponent('files(id,name,parents,appProperties)')}`).files || [];
 }
 
 function driveCreate_(file, mark) {
@@ -324,10 +324,13 @@ function checkCleanable_(rows) {
 
 /** 刪除核對過的列，由下往上；時間不夠時停下來，回傳已刪除的筆數 */
 function deleteRows_(rows, deadline) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.SUBMISSIONS);
+  return removeRows_(SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAMES.SUBMISSIONS), rows, deadline);
+}
+
+function removeRows_(sheet, rows, deadline) {
   let count = 0;
   for (const [start, length] of _runs(rows.map(row => row.number)).reverse()) {
-    if (Date.now() > deadline) break;
+    if (deadline && Date.now() > deadline) break;
     if (sheet.getMaxRows() - length < 2) sheet.insertRowsAfter(sheet.getMaxRows(), 100); // 凍結列以外至少要留一列
     sheet.deleteRows(start, length);
     count += length;
